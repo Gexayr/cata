@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Tower Stack</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <span class="stat-value" id="scoreVal">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Best</span>
+        <span class="stat-value" id="highscoreVal">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Stacked</span>
+        <span class="stat-value" id="stackedVal">0</span>
+      </div>
+      <div class="ammo-wrap">
+        <span class="stat-label">Next Up</span>
+        <div id="ammoIcons"></div>
+      </div>
+      <div class="spacer"></div>
+      <button id="restartBtn" class="btn btn-ghost">Restart</button>
+    </header>
+
+    <div id="stage">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <div id="banner" class="hidden"></div>
+      <div id="hint" class="hint">Drag the catapult arm back and release to launch</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
