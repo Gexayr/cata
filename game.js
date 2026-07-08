@@ -11,6 +11,7 @@
   const stackedEl = document.getElementById('stackedVal');
   const ammoIconsEl = document.getElementById('ammoIcons');
   const restartBtn = document.getElementById('restartBtn');
+  const rotateBtn = document.getElementById('rotateBtn');
   const bannerEl = document.getElementById('banner');
   const hintEl = document.getElementById('hint');
 
@@ -23,6 +24,7 @@
   const LAUNCH_VELOCITY_MULT = 0.24;
   const REF_MASS = 2;
   const GRAB_RADIUS = 46;
+  const TOUCH_GRAB_BONUS = 34;
   const REST_SPEED_EPS = 0.06;
   const REST_FRAMES_REQUIRED = 40;
   const SCREENSHAKE_DECAY = 0.9;
@@ -170,12 +172,17 @@
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
+  canvas.addEventListener('contextmenu', (evt) => evt.preventDefault());
+
   canvas.addEventListener('pointerdown', (evt) => {
     if (gameState !== STATE.PRE_LAUNCH || !currentBody) return;
     const p = getPointerPos(evt);
-    if (dist(p, currentBody.position) <= GRAB_RADIUS + 20) {
+    const isCoarse = evt.pointerType === 'touch' || evt.pointerType === 'pen';
+    const grab = GRAB_RADIUS + 20 + (isCoarse ? TOUCH_GRAB_BONUS : 0);
+    if (dist(p, currentBody.position) <= grab) {
       isDragging = true;
       hintEl.style.opacity = '0';
+      canvas.setPointerCapture(evt.pointerId);
     }
   });
 
@@ -189,11 +196,14 @@
     Body.setPosition(currentBody, { x: nx, y: ny });
   });
 
-  window.addEventListener('pointerup', () => {
+  function endDrag() {
     if (!isDragging || !currentBody) return;
     isDragging = false;
     launchCurrentProjectile();
-  });
+  }
+
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 
   function launchCurrentProjectile() {
     const type = PROJECTILE_TYPES[currentType];
@@ -427,6 +437,19 @@
     ctx.fill();
   }
 
+  function drawGrabIndicator() {
+    if (!currentBody || gameState !== STATE.PRE_LAUNCH || isDragging) return;
+    const pulse = 3 * Math.sin(performance.now() / 220);
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(currentBody.position.x, currentBody.position.y, GRAB_RADIUS + 4 + pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawTrajectory() {
     if (!isDragging || !currentBody) return;
     const type = PROJECTILE_TYPES[currentType];
@@ -516,6 +539,7 @@
     }
     drawBackground();
     drawCatapult();
+    drawGrabIndicator();
     drawTrajectory();
     drawTowerBase();
     drawItems();
@@ -527,6 +551,48 @@
   // Buttons
   // ---------------------------------------------------------------------
   restartBtn.addEventListener('click', resetGame);
+
+  // Rotate-to-landscape: try the real Fullscreen + Orientation Lock APIs
+  // (Android Chrome) and fall back to a CSS transform hack for browsers
+  // that don't support them at all, e.g. iOS Safari.
+  let landscapeForced = false;
+
+  function syncRotateUI() {
+    const isPortrait = window.innerWidth < window.innerHeight;
+    const active = !!document.fullscreenElement || (landscapeForced && isPortrait);
+    document.body.classList.toggle('force-landscape', landscapeForced && isPortrait && !document.fullscreenElement);
+    rotateBtn.textContent = active ? '⟲ Undo Rotate' : '⟳ Rotate';
+  }
+
+  rotateBtn.addEventListener('click', async () => {
+    if (document.fullscreenElement) {
+      try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
+      try { await document.exitFullscreen(); } catch (e) {}
+      syncRotateUI();
+      return;
+    }
+    if (landscapeForced) {
+      landscapeForced = false;
+      syncRotateUI();
+      return;
+    }
+    try {
+      if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (!screen.orientation || !screen.orientation.lock) throw new Error('orientation lock unsupported');
+      await screen.orientation.lock('landscape');
+    } catch (e) {
+      if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (_) {} }
+      landscapeForced = true;
+    }
+    syncRotateUI();
+  });
+
+  document.addEventListener('fullscreenchange', syncRotateUI);
+  window.addEventListener('resize', syncRotateUI);
+  window.addEventListener('orientationchange', syncRotateUI);
+  syncRotateUI();
 
   resetGame();
   requestAnimationFrame(step);
